@@ -1,19 +1,18 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { getSession, clearSession } from "../lib/auth";
 import type { Project, Evidence } from "../lib/types";
+import { BuildingIcon, PlusIcon, LogoutIcon } from "../components/Icon";
 
-export default function ProjectsPage({ session }: { session: { userId: string; phone: string } }) {
+export default function ProjectsPage() {
   const nav = useNavigate();
-  // refresh `session` est utilisé pour invalider en cas de retour login
-  void session;
 
-  void getSession(); // ensure clé
   const [projects, setProjects] = useState<Project[]>([]);
   const [lastEvidences, setLastEvidences] = useState<Record<string, Evidence>>({});
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [ownerName, setOwnerName] = useState("");
@@ -28,7 +27,6 @@ export default function ProjectsPage({ session }: { session: { userId: string; p
     const sess = getSession();
     if (!sess) { setLoading(false); return; }
 
-    // 1. projets dont je suis membre
     const { data: memberships, error: mErr } = await supabase
       .from("project_members")
       .select("project_id")
@@ -45,7 +43,6 @@ export default function ProjectsPage({ session }: { session: { userId: string; p
 
     setProjects(ps ?? []);
 
-    // 2. dernière preuve par projet
     const { data: evs } = await supabase
       .from("evidences")
       .select("*")
@@ -81,7 +78,6 @@ export default function ProjectsPage({ session }: { session: { userId: string; p
       return;
     }
     if (proj) {
-      // On s'ajoute automatiquement comme membre (chef).
       await supabase.from("project_members").insert({
         project_id: proj.id,
         user_id: sess.userId,
@@ -89,6 +85,7 @@ export default function ProjectsPage({ session }: { session: { userId: string; p
       });
     }
     setName(""); setAddress(""); setOwnerName(""); setOwnerPhone("");
+    setShowForm(false);
     setCreating(false);
     await refresh();
   }
@@ -98,95 +95,163 @@ export default function ProjectsPage({ session }: { session: { userId: string; p
     nav("/login");
   }
 
+  const today = new Date();
+  const dayName = today.toLocaleDateString("fr-FR", { weekday: "long" });
+  const dateStr = today.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+  const active = projects.filter((p) => p.status !== "termine");
+  const done = projects.filter((p) => p.status === "termine");
+
   return (
-    <div className="space-y-5">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-brand">Mes chantiers</h1>
-          <p className="text-xs text-slate-500">{projects.length} actif{projects.length !== 1 ? "s" : ""}</p>
+    <>
+      <header className="app-header">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <div>
+            <span className="muted" style={{ fontSize: "0.8rem" }}>{dayName} {dateStr}</span>
+            <h1 className="h2">Mes chantiers</h1>
+          </div>
+          <button onClick={signOut} className="icon-btn" aria-label="Deconnexion">
+            <LogoutIcon size={20} />
+          </button>
         </div>
-        <button onClick={signOut} className="touch px-3 rounded-full border border-slate-300 text-xs">Déconnexion</button>
+        <div className="row" style={{ gap: "0.5rem", marginTop: "0.5rem" }}>
+          <span className="pill">{active.length} actif{active.length !== 1 ? "s" : ""}</span>
+          <span className="pill">{Object.keys(lastEvidences).length} chantier{Object.keys(lastEvidences).length !== 1 ? "s" : ""}</span>
+        </div>
       </header>
 
-      <form onSubmit={createProject} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-        <h2 className="font-semibold text-sm text-slate-700">Nouveau chantier</h2>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Nom du chantier (Ex. Villa Bamako — Coulibaly)"
-          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange"
-          required
-        />
-        <input
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          placeholder="Adresse (optionnel)"
-          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            value={ownerName}
-            onChange={(e) => setOwnerName(e.target.value)}
-            placeholder="Propriétaire"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-          />
-          <input
-            value={ownerPhone}
-            onChange={(e) => setOwnerPhone(e.target.value)}
-            placeholder="WhatsApp proprio"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={creating}
-          className="touch w-full rounded-xl bg-brand text-white text-sm font-semibold disabled:opacity-60"
-        >
-          {creating ? "Création…" : "Créer le chantier"}
-        </button>
-      </form>
-
-      {loading ? (
-        <p className="text-sm text-slate-500">Chargement…</p>
-      ) : projects.length === 0 ? (
-        <p className="text-sm text-slate-500 text-center py-8">Aucun chantier — crée-en un ci-dessus.</p>
-      ) : (
-        <ul className="space-y-3">
-          {projects.map((p) => {
-            const last = lastEvidences[p.id];
-            return (
-              <li key={p.id}>
-                <Link
-                  to={`/projects/${p.id}`}
-                  className="block rounded-2xl border border-slate-200 bg-white p-3 hover:border-brand-orange"
-                >
-                  <div className="flex gap-3">
+      <section className="pad stack" style={{ gap: "0.75rem" }}>
+        {loading ? (
+          <p className="muted" style={{ textAlign: "center", padding: "2rem 0" }}>Chargement...</p>
+        ) : projects.length === 0 ? (
+          <div className="empty-state">
+            <BuildingIcon size={40} />
+            <p>Aucun chantier</p>
+            <p className="muted" style={{ fontSize: "0.8rem" }}>Cree ton premier chantier pour commencer.</p>
+          </div>
+        ) : (
+          <>
+            {active.map((p) => {
+              const last = lastEvidences[p.id];
+              return (
+                <Link to={`/projects/${p.id}`} key={p.id} className="card project-card">
+                  <div className="project-card__thumb">
                     {last ? (
                       <img
                         src={last.thumbnail_url ?? last.image_url}
                         alt=""
-                        className="w-20 h-20 rounded-xl object-cover bg-slate-100"
+                        className="project-card__img"
                         loading="lazy"
                       />
                     ) : (
-                      <div className="w-20 h-20 rounded-xl bg-slate-100 flex items-center justify-center text-2xl">🏗️</div>
+                      <BuildingIcon size={24} className="muted" />
                     )}
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-brand truncate">{p.name}</div>
-                      <div className="text-xs text-slate-500 truncate">{p.address ?? "—"}</div>
-                      <div className="mt-1 text-xs text-slate-400">
-                        {last
-                          ? `Dernière preuve : ${new Date(last.captured_at).toLocaleDateString("fr-FR")}`
-                          : "Aucune preuve envoyée"}
-                      </div>
+                  </div>
+                  <div className="project-card__body">
+                    <div className="project-card__title">{p.name}</div>
+                    <div className="project-card__sub">{p.address ?? "Adresse non renseignee"}</div>
+                    <div className="meta" style={{ fontSize: "0.7rem", marginTop: "0.25rem" }}>
+                      {last
+                        ? `Derniere preuve : ${new Date(last.captured_at).toLocaleDateString("fr-FR")}`
+                        : "Aucune preuve envoyee"}
                     </div>
                   </div>
                 </Link>
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+
+            {done.length > 0 && (
+              <>
+                <div className="meta" style={{ marginTop: "0.5rem", fontSize: "0.8rem" }}>
+                  Termines ({done.length})
+                </div>
+                {done.map((p) => {
+                  const last = lastEvidences[p.id];
+                  return (
+                    <Link to={`/projects/${p.id}`} key={p.id} className="card project-card" style={{ opacity: 0.6 }}>
+                      <div className="project-card__thumb">
+                        {last ? (
+                          <img
+                            src={last.thumbnail_url ?? last.image_url}
+                            alt=""
+                            className="project-card__img"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <BuildingIcon size={24} className="muted" />
+                        )}
+                      </div>
+                      <div className="project-card__body">
+                        <div className="project-card__title">{p.name}</div>
+                        <div className="project-card__sub">{p.address ?? ""}</div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </>
+            )}
+          </>
+        )}
+      </section>
+
+      {!showForm ? (
+        <section className="pad" style={{ paddingBottom: "6rem" }}>
+          <button className="btn-secondary" onClick={() => setShowForm(true)} style={{ width: "100%" }}>
+            <PlusIcon size={18} />
+            Nouveau chantier
+          </button>
+        </section>
+      ) : (
+        <section className="pad" style={{ paddingBottom: "6rem" }}>
+          <form onSubmit={createProject} className="card stack" style={{ gap: "0.75rem" }}>
+            <div className="field">
+              <label className="field__label">Nom du chantier</label>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="field__input"
+                placeholder="Villa Bamako — Coulibaly"
+                required
+              />
+            </div>
+            <div className="field">
+              <label className="field__label">Adresse (optionnel)</label>
+              <input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                className="field__input"
+                placeholder="Quartier, commune, ville"
+              />
+            </div>
+            <div className="field">
+              <label className="field__label">Proprietaire</label>
+              <input
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                className="field__input"
+                placeholder="Nom du proprietaire"
+              />
+            </div>
+            <div className="field">
+              <label className="field__label">WhatsApp proprio</label>
+              <input
+                value={ownerPhone}
+                onChange={(e) => setOwnerPhone(e.target.value)}
+                className="field__input"
+                placeholder="+221 77 123 45 67"
+                inputMode="tel"
+              />
+            </div>
+            <div className="row" style={{ gap: "0.5rem" }}>
+              <button type="submit" disabled={creating} className="btn-primary" style={{ flex: 1 }}>
+                {creating ? "Creation..." : "Creer"}
+              </button>
+              <button type="button" className="btn-ghost" onClick={() => setShowForm(false)}>
+                Annuler
+              </button>
+            </div>
+          </form>
+        </section>
       )}
-    </div>
+    </>
   );
 }

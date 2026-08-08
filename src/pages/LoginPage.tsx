@@ -1,10 +1,11 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ensureChefUser, normalizePhone, setSession, simulatedOtp, clearSession, getSession
 } from "../lib/auth";
+import { BuildingIcon } from "../components/Icon";
 
-export default function LoginPage({ onLogin }: { onLogin: (s: { userId: string; phone: string }) => void }) {
+export default function LoginPage() {
   const nav = useNavigate();
   const existing = getSession();
   const [phone, setPhone] = useState(existing?.phone ?? "");
@@ -20,12 +21,12 @@ export default function LoginPage({ onLogin }: { onLogin: (s: { userId: string; 
     e.preventDefault();
     setError(null);
     if (!phone.trim()) {
-      setError("Saisis ton numéro de téléphone.");
+      setError("Saisis ton numero de telephone.");
       return;
     }
     const norm = normalizePhone(phone);
     if (norm.length < 8) {
-      setError("Numéro trop court.");
+      setError("Numero trop court.");
       return;
     }
     setPhone(norm);
@@ -43,122 +44,134 @@ export default function LoginPage({ onLogin }: { onLogin: (s: { userId: string; 
     }
     setLoading(true);
     try {
-      const userId = await ensureChefUser(phone, name || undefined);
-      const session = { userId, phone };
-      setSession(session);
-      onLogin(session);
+const userId = await ensureChefUser(phone, name || undefined);
+      const sess = { userId, phone };
+      setSession(sess);
       nav("/projects");
     } catch (e) {
-      setError("Échec de connexion — vérifie ta configuration Supabase.");
+      setError("Echec de connexion — verifie ta configuration Supabase.");
       console.error(e);
     } finally {
       setLoading(false);
     }
   }
 
-  async function signOut() {
+async function signOut() {
     setSigningOut(true);
     clearSession();
-    onLogin(null as unknown as { userId: string; phone: string });
     nav("/login");
   }
 
   return (
-    <div className="min-h-full flex flex-col px-6 pt-10">
-      <header className="mb-8">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand text-white text-3xl">📷</div>
-        <h1 className="mt-4 text-2xl font-bold text-brand">Evidence-Chantier</h1>
-        <p className="text-slate-500 text-sm">Photo horodatée et géolocalisée, envoyée au propriétaire en un clic.</p>
-      </header>
-
-      {existing && (
-        <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between">
-          <div>
-            <div className="text-xs text-slate-500">Connecté</div>
-            <div className="font-mono text-sm">{existing.phone}</div>
+    <div className="app">
+      <main className="app-main--bare">
+        <section className="auth-stack">
+          <div className="brand-lockup">
+            <div className="brand-lockup__logo">
+              <BuildingIcon size={32} />
+            </div>
+            <h1 className="brand-lockup__name">Evidence-Chantier</h1>
+            <p className="brand-lockup__tagline">Preuve de chantier fiable, envoyee en un clic.</p>
           </div>
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            disabled={signingOut}
-            className="touch px-4 rounded-full border border-slate-300 text-sm"
-          >
-            Déconnexion
-          </button>
-        </div>
-      )}
 
-      {step === "phone" ? (
-        <form onSubmit={requestOtp} className="space-y-4">
-          <label className="block">
-            <span className="block text-sm font-medium text-slate-700 mb-1">Nom (optionnel)</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-brand-orange"
-              placeholder="Ex. Moussa Diarra"
-              autoComplete="name"
-            />
-          </label>
-          <label className="block">
-            <span className="block text-sm font-medium text-slate-700 mb-1">Téléphone</span>
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base font-mono focus:outline-none focus:ring-2 focus:ring-brand-orange"
-              placeholder="+223 70 00 00 00"
-              inputMode="tel"
-              autoComplete="tel"
-              required
-            />
-          </label>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <button
-            type="submit"
-            className="touch w-full rounded-xl bg-brand-orange text-white text-base font-semibold active:bg-brand-orangeDark"
-          >
-            Recevoir le code
-          </button>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Version test — toute personne qui connaît ton numéro peut se connecter.
-            À passer sur Twilio / Africa's Talking avant facturation.
-          </p>
-        </form>
-      ) : (
-        <form onSubmit={verifyOtp} className="space-y-4">
-          <p className="text-sm text-slate-600">
-            Code envoyé au <span className="font-mono">{phone}</span>.
-            <br />
-            <span className="text-xs text-slate-500">(Démo MVP : utilise le code <strong>123456</strong>)</span>
-          </p>
-          <label className="block">
-            <span className="block text-sm font-medium text-slate-700 mb-1">Code à 6 chiffres</span>
-            <input
-              value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-2xl tracking-[0.4em] text-center font-mono focus:outline-none focus:ring-2 focus:ring-brand-orange"
-              inputMode="numeric"
-              maxLength={6}
-              required
-            />
-          </label>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <button
-            type="submit"
-            disabled={loading}
-            className="touch w-full rounded-xl bg-brand-orange text-white text-base font-semibold active:bg-brand-orangeDark disabled:opacity-60"
-          >
-            {loading ? "Connexion…" : "Valider"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setStep("phone")}
-            className="touch w-full text-sm text-slate-500"
-          >
-            Modifier le numéro
-          </button>
-        </form>
-      )}
+          {existing && (
+            <div className="card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div>
+                <div className="muted" style={{ fontSize: "0.75rem" }}>Connecte</div>
+                <div className="meta">{existing.phone}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                disabled={signingOut}
+                className="btn-ghost"
+                style={{ padding: "0.5rem 1rem" }}
+              >
+                Deconnexion
+              </button>
+            </div>
+          )}
+
+          {step === "phone" ? (
+            <form onSubmit={requestOtp} className="stack" style={{ gap: "1rem" }}>
+              <div className="field">
+                <label className="field__label">Nom (optionnel)</label>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="field__input"
+                  placeholder="Ex. Moussa Diarra"
+                  autoComplete="name"
+                />
+              </div>
+
+              <div className="field">
+                <label className="field__label">Telephone</label>
+                <div className="phone-input">
+                  <span className="phone-input__prefix">+221</span>
+                  <input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="field__input"
+                    style={{ flex: 1 }}
+                    placeholder="77 123 45 67"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    required
+                  />
+                </div>
+              </div>
+
+              {error && <p className="field__error">{error}</p>}
+
+              <button type="submit" className="btn-primary">
+                Recevoir le code
+              </button>
+
+              <p className="notice">
+                Version test — toute personne qui connait ton numero peut se connecter.
+                A passer sur Twilio / Africa's Talking avant facturation.
+              </p>
+            </form>
+          ) : (
+            <form onSubmit={verifyOtp} className="stack" style={{ gap: "1rem" }}>
+              <p className="muted" style={{ fontSize: "0.875rem", lineHeight: "1.5" }}>
+                Code envoye au <span className="meta">{phone}</span>.
+                <br />
+                <span className="muted" style={{ fontSize: "0.75rem" }}>
+                  (Demo MVP : utilise le code <strong>123456</strong>)
+                </span>
+              </p>
+
+              <div className="field">
+                <label className="field__label">Code a 6 chiffres</label>
+                <input
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className="otp-input"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                />
+              </div>
+
+              {error && <p className="field__error">{error}</p>}
+
+              <button type="submit" disabled={loading} className="btn-primary">
+                {loading ? "Connexion..." : "Valider"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStep("phone")}
+                className="btn-ghost"
+              >
+                Modifier le numero
+              </button>
+            </form>
+          )}
+        </section>
+      </main>
     </div>
   );
 }

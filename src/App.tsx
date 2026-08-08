@@ -1,50 +1,89 @@
-import { Routes, Route, Navigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { getSession, type LocalSession } from "./lib/auth";
-import { flushQueue } from "./lib/uploadQueue";
+﻿import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
+import { getSession } from "./lib/auth";
+import TabBar from "./components/TabBar";
 import LoginPage from "./pages/LoginPage";
 import ProjectsPage from "./pages/ProjectsPage";
 import ProjectDetailPage from "./pages/ProjectDetailPage";
 import NewEvidencePage from "./pages/NewEvidencePage";
 import PublicReportPage from "./pages/PublicReportPage";
+import ReportsPage from "./pages/ReportsPage";
+import ProfilePage from "./pages/ProfilePage";
 
-export default function App() {
-  const [session, setSession] = useState<LocalSession | null>(null);
-  const [bootstrapped, setBootstrapped] = useState(false);
+function AuthGuard() {
+  const sess = getSession();
+  if (!sess) return <Navigate to="/login" replace />;
+  return <Outlet />;
+}
 
-  useEffect(() => {
-    setSession(getSession());
-    setBootstrapped(true);
-    // Flush offline queue une fois au boot, et à chaque retour online.
-    if (navigator.onLine) void flushQueue();
-    const onOnline = () => { void flushQueue(); };
-    window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
-  }, []);
+function LoginGuard() {
+  const sess = getSession();
+  if (sess) return <Navigate to="/projects" replace />;
+  return <Outlet />;
+}
 
-  if (!bootstrapped) return null;
+function BareLayout() {
+  return (
+    <div className="app app-main app-main--bare">
+      <Outlet />
+    </div>
+  );
+}
+
+function AppLayout() {
+  const location = useLocation();
+  const hideTabBar = location.pathname.endsWith("/new");
 
   return (
-    <Routes>
-      {/* Routes publiques — diaspora */}
-      <Route path="/report/:shareToken" element={<PublicReportPage />} />
+    <div className="app">
+      <main className="app-main">
+        <Outlet />
+      </main>
+      {!hideTabBar && <TabBar />}
+    </div>
+  );
+}
 
-      {/* Routes chef — auth requise */}
-      <Route path="/login" element={<LoginPage onLogin={setSession} />} />
-      <Route
-        path="/projects"
-        element={session ? <ProjectsPage session={session} /> : <Navigate to="/login" />}
-      />
-      <Route
-        path="/projects/:projectId"
-        element={session ? <ProjectDetailPage session={session} /> : <Navigate to="/login" />}
-      />
-      <Route
-        path="/projects/:projectId/new"
-        element={session ? <NewEvidencePage session={session} /> : <Navigate to="/login" />}
-      />
+function NotFound() {
+  return (
+    <div className="app app-main app-main--bare">
+      <div className="empty-state">
+        <p style={{ fontSize: "2rem" }}>404</p>
+        <p className="muted">Page introuvable.</p>
+      </div>
+    </div>
+  );
+}
 
-      <Route path="*" element={<Navigate to={session ? "/projects" : "/login"} />} />
-    </Routes>
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Login */}
+        <Route element={<LoginGuard />}>
+          <Route element={<BareLayout />}>
+            <Route path="/login" element={<LoginPage />} />
+          </Route>
+        </Route>
+
+        {/* Public report */}
+        <Route element={<BareLayout />}>
+          <Route path="/report/:shareToken" element={<PublicReportPage />} />
+        </Route>
+
+        {/* Authenticated app */}
+        <Route element={<AuthGuard />}>
+          <Route element={<AppLayout />}>
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/projects/reports" element={<ReportsPage />} />
+            <Route path="/projects/profile" element={<ProfilePage />} />
+            <Route path="/projects/new" element={<ProjectsPage />} />
+            <Route path="/projects/:id" element={<ProjectDetailPage />} />
+            <Route path="/projects/:id/new" element={<NewEvidencePage />} />
+          </Route>
+        </Route>
+
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </BrowserRouter>
   );
 }

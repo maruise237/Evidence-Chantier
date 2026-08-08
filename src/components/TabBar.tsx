@@ -1,45 +1,62 @@
-import { Link, useLocation } from "react-router-dom";
+﻿import { Link, useLocation, useNavigate } from "react-router-dom";
+import { HomeIcon, ReportsIcon, ProfileIcon, CameraIcon } from "./Icon";
+import type { Project } from "../lib/types";
 
-// Barre de navigation basse — uniquement pour routes auth.
-// Le bouton primaire "Nouvelle preuve" est plus grand et orange (cf. critique
-// UX : pas de concurrence visuelle avec l'action qui génère la valeur).
-export default function TabBar() {
+interface TabBarProps {
+  projects?: Project[];
+}
+
+export default function TabBar({ projects }: TabBarProps) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+
   if (!pathname.startsWith("/projects")) return null;
+  if (pathname.endsWith("/new")) return null;
+
+  const isChantiers =
+    pathname === "/projects" ||
+    (pathname.startsWith("/projects/") &&
+      !pathname.startsWith("/projects/reports") &&
+      !pathname.startsWith("/projects/profile"));
+
+  const isReports = pathname.startsWith("/projects/reports");
+  const isProfile = pathname.startsWith("/projects/profile");
+
+  const projectId = isChantiers && pathname !== "/projects"
+    ? pathname.split("/")[2]
+    : undefined;
+
+  const fabTarget = projectId
+    ? `/projects/${projectId}/new`
+    : projects?.[0]
+      ? `/projects/${projects[0].id}/new`
+      : "/projects";
 
   return (
-    <nav
-      aria-label="Navigation principale"
-      className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]"
-    >
-      <div className="mx-auto max-w-md flex items-end justify-around pb-[env(safe-area-inset-bottom)]">
-        <Link
-          to="/projects"
-          className={`touch flex flex-col items-center justify-center flex-1 py-2 text-xs ${
-            pathname === "/projects" ? "text-brand-orange" : "text-slate-500"
-          }`}
-        >
-          <span aria-hidden className="text-2xl leading-none">🏠</span>
-          <span className="mt-1">Chantiers</span>
-        </Link>
-
-        {/* Bouton proéminent */}
-        <Link
-          to={(pathname.match(/^\/projects\/([^/]+)/) ? `/projects/${pathname.split("/")[2]}/new` : "/projects")}
-          aria-label="Nouvelle preuve"
-          className="touch -mt-6 inline-flex items-center justify-center w-16 h-16 rounded-full bg-brand-orange text-white shadow-lg shadow-orange-500/30 active:bg-brand-orangeDark"
-        >
-          <span aria-hidden className="text-3xl leading-none">📸</span>
-        </Link>
-
-        <Link
-          to="/projects"
-          className="touch flex flex-col items-center justify-center flex-1 py-2 text-xs text-slate-500"
-        >
-          <span aria-hidden className="text-2xl leading-none">📋</span>
-          <span className="mt-1">Rapports</span>
-        </Link>
-      </div>
-    </nav>
+    <>
+      <button
+        className="fab"
+        aria-label="Nouvelle preuve"
+        onClick={() => navigate(fabTarget)}
+      >
+        <CameraIcon size={20} />
+      </button>
+      <nav className="tabbar" role="navigation">
+        <div className="tabbar-inner">
+          <Link to="/projects" className={`tab ${isChantiers ? "tab--active" : ""}`}>
+            <HomeIcon size={22} />
+            <span>Chantiers</span>
+          </Link>
+          <Link to="/projects/reports" className={`tab ${isReports ? "tab--active" : ""}`}>
+            <ReportsIcon size={22} />
+            <span>Rapports</span>
+          </Link>
+          <Link to="/projects/profile" className={`tab ${isProfile ? "tab--active" : ""}`}>
+            <ProfileIcon size={22} />
+            <span>Profil</span>
+          </Link>
+        </div>
+      </nav>
+    </>
   );
 }
