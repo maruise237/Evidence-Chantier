@@ -1,0 +1,27 @@
+@import "leaflet/dist/leaflet.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body, #root { height: 100%; }
+body { margin: 0; }
+
+/* Boutons tactiles ≥ 48px pour chantier (mains gantées) */
+button, a.touch {
+  min-height: 48px;
+}
+
+/* État "en attente d'envoi" : animation douce non distractive */
+@keyframes pulse-orange {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.65; }
+}
+.status-en-attente { animation: pulse-orange 1.6s ease-in-out infinite; }

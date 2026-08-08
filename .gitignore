@@ -1,0 +1,12 @@
+node_modules
+dist
+.agents
+skills-lock.json
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+.vscode
+.idea
+README copy.md
